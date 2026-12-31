@@ -1,0 +1,240 @@
+// ---------- GRAFICOS GENERALES: dispersion, series, barras, region factible ----------
+// DISPERSION / SERIE / FUNCION
+//  xs,ys: puntos azules (ys puede ser mas corta que xs); xf,yf: curva roja (xf,yf del mismo largo, o {})
+//  mo: 0 solo puntos, 1 ademas la recta roja y=a0+b0 x, 2 puntos unidos por segmentos
+//  mk: {x,y} marca un punto con cuadro rojo ({} si no hay); t1..t3: tres lineas de texto
+QGSC2(tit, xs, ys, xf, yf, a0, b0, mo, mk, t1, t2, t3)
+BEGIN
+  LOCAL nn, ii, xa, xb, ya, yb;
+  LOCAL sx, sy, px, py, qx, qy;
+  LOCAL pd, lb;
+  xa := 1E99;
+  xb := -1E99;
+  ya := 1E99;
+  yb := -1E99;
+  FOR ii FROM 1 TO SIZE(xs) DO
+    xa := MIN(xa,xs[ii]);
+    xb := MAX(xb,xs[ii]);
+  END;
+  FOR ii FROM 1 TO SIZE(xf) DO
+    xa := MIN(xa,xf[ii]);
+    xb := MAX(xb,xf[ii]);
+  END;
+  FOR ii FROM 1 TO SIZE(ys) DO
+    ya := MIN(ya,ys[ii]);
+    yb := MAX(yb,ys[ii]);
+  END;
+  FOR ii FROM 1 TO SIZE(yf) DO
+    ya := MIN(ya,yf[ii]);
+    yb := MAX(yb,yf[ii]);
+  END;
+  IF SIZE(mk) == 2 THEN
+    xa := MIN(xa,mk[1]);
+    xb := MAX(xb,mk[1]);
+    ya := MIN(ya,mk[2]);
+    yb := MAX(yb,mk[2]);
+  END;
+  IF mo == 1 THEN
+    ya := MIN(ya,MIN(a0+b0*xa,a0+b0*xb));
+    yb := MAX(yb,MAX(a0+b0*xa,a0+b0*xb));
+  END;
+  IF xb <= xa THEN xb := xa+1; END;
+  IF yb <= ya THEN yb := ya+1; END;
+  pd := (yb-ya)*0.06;
+  ya := ya-pd;
+  yb := yb+pd;
+  sx := 262/(xb-xa);
+  sy := 110/(yb-ya);
+  RECT();
+  QGTIT(tit);
+  LINE_P(44,150,309,150,RGB(0,0,0));
+  LINE_P(44,36,44,150,RGB(0,0,0));
+  IF ya < 0 AND yb > 0 THEN
+    py := 150-IP((0-ya)*sy);
+    LINE_P(44,py,309,py,RGB(150,150,150));
+  END;
+  TEXTOUT_P("" + ROUND(xa,3),40,153,1,RGB(0,0,0));
+  lb := "" + ROUND(xb,3);
+  px := TEXTSIZE(lb,1);
+  TEXTOUT_P(lb,309-px[1],153,1,RGB(0,0,0));
+  TEXTOUT_P("" + ROUND(ya,2),1,142,1,RGB(0,0,0));
+  TEXTOUT_P("" + ROUND(yb,2),1,34,1,RGB(0,0,0));
+  IF mo == 1 THEN
+    LINE_P(44,150-IP((a0+b0*xa-ya)*sy),44+IP((xb-xa)*sx),150-IP((a0+b0*xb-ya)*sy),RGB(220,0,0));
+  END;
+  FOR ii FROM 1 TO SIZE(yf) DO
+    qx := 44+IP((xf[ii]-xa)*sx);
+    qy := 150-IP((yf[ii]-ya)*sy);
+    IF ii > 1 THEN LINE_P(px,py,qx,qy,RGB(220,0,0)); END;
+    px := qx;
+    py := qy;
+  END;
+  FOR ii FROM 1 TO SIZE(ys) DO
+    qx := 44+IP((xs[ii]-xa)*sx);
+    qy := 150-IP((ys[ii]-ya)*sy);
+    IF mo == 2 AND ii > 1 THEN LINE_P(px,py,qx,qy,RGB(0,60,255)); END;
+    px := qx;
+    py := qy;
+    RECT_P(qx-2,qy-2,qx+2,qy+2,RGB(0,60,255),RGB(0,60,255));
+  END;
+  IF SIZE(mk) == 2 THEN
+    qx := 44+IP((mk[1]-xa)*sx);
+    qy := 150-IP((mk[2]-ya)*sy);
+    RECT_P(qx-4,qy-4,qx+4,qy+4,RGB(200,0,0),RGB(255,255,255));
+  END;
+  TEXTOUT_P(t1,4,170,2,RGB(0,0,0));
+  TEXTOUT_P(t2,4,188,2,RGB(0,0,0));
+  TEXTOUT_P(t3,4,206,2,RGB(190,0,0));
+  TEXTOUT_P("Der: sigue   Izq: atras",4,228,1,RGB(110,110,110));
+  QGNV();
+END;
+
+// version corta: la curva yf usa las mismas abscisas xs
+QGSCA(tit, xs, ys, yf, a0, b0, mo, mk, t1, t2, t3)
+BEGIN
+  QGSC2(tit,xs,ys,xs,yf,a0,b0,mo,mk,t1,t2,t3);
+END;
+
+// DIAGRAMA DE BARRAS con rotulos: labs (textos cortos), vals (alturas)
+//  hr: linea horizontal roja de referencia (usar 1000000000 si no hay)
+QGBR(tit, labs, vals, hr, t1, t2, t3)
+BEGIN
+  LOCAL nn, ii, ww, ymn, ymx, sc;
+  LOCAL bs, hh, xa, col, lb, ty;
+  nn := SIZE(vals);
+  ymn := 0;
+  ymx := 0;
+  FOR ii FROM 1 TO nn DO
+    ymn := MIN(ymn,vals[ii]);
+    ymx := MAX(ymx,vals[ii]);
+  END;
+  IF hr < 1000000000 THEN
+    ymn := MIN(ymn,hr);
+    ymx := MAX(ymx,hr);
+  END;
+  IF ymx <= ymn THEN ymx := ymn+1; END;
+  sc := 86/(ymx-ymn);
+  bs := 134-IP((0-ymn)*sc);
+  ww := MIN(40,MAX(6,IP(270/nn)));
+  RECT();
+  QGTIT(tit);
+  FOR ii FROM 1 TO nn DO
+    xa := 20+(ii-1)*ww;
+    hh := IP(vals[ii]*sc);
+    col := RGB(150,190,235);
+    IF ii MOD 2 == 0 THEN col := RGB(120,170,225); END;
+    IF hh >= 0 THEN
+      RECT_P(xa,bs-hh,xa+ww-3,bs,RGB(0,0,120),col);
+      ty := bs-hh-10;
+    ELSE
+      RECT_P(xa,bs,xa+ww-3,bs-hh,RGB(0,0,120),col);
+      ty := bs-hh+2;
+    END;
+    lb := "" + ROUND(vals[ii],2);
+    IF ww >= 6*SIZE(lb) OR ii MOD 2 == 1 THEN TEXTOUT_P(lb,xa,ty,1,RGB(0,0,0)); END;
+    TEXTOUT_P(labs[ii],xa,140,1,RGB(0,0,0));
+  END;
+  LINE_P(16,bs,309,bs,RGB(0,0,0));
+  IF hr < 1000000000 THEN
+    ty := 134-IP((hr-ymn)*sc);
+    LINE_P(16,ty,309,ty,RGB(220,0,0));
+  END;
+  QGT3(t1,t2,t3);
+  TEXTOUT_P("Der: sigue   Izq: atras",4,228,1,RGB(110,110,110));
+  QGNV();
+END;
+
+// recta a x + b y = c recortada al cuadro [0,xm]x[0,ym] (pantalla: x 40..312, y 150..34)
+QGCL(a, b, c, xm, ym, col, rot)
+BEGIN
+  LOCAL ex, ey, nn, ii, vv;
+  LOCAL x1, y1, x2, y2, dm, dd;
+  ex := {};
+  ey := {};
+  IF ABS(b) > 0.0000000001 THEN
+    vv := c/b;
+    IF vv >= 0 AND vv <= ym THEN ex := CONCAT(ex,{0}); ey := CONCAT(ey,{vv}); END;
+    vv := (c-a*xm)/b;
+    IF vv >= 0 AND vv <= ym THEN ex := CONCAT(ex,{xm}); ey := CONCAT(ey,{vv}); END;
+  END;
+  IF ABS(a) > 0.0000000001 THEN
+    vv := c/a;
+    IF vv >= 0 AND vv <= xm THEN ex := CONCAT(ex,{vv}); ey := CONCAT(ey,{0}); END;
+    vv := (c-b*ym)/a;
+    IF vv >= 0 AND vv <= xm THEN ex := CONCAT(ex,{vv}); ey := CONCAT(ey,{ym}); END;
+  END;
+  nn := SIZE(ex);
+  IF nn < 2 THEN RETURN 0; END;
+  x1 := ex[1];
+  y1 := ey[1];
+  dm := -1;
+  x2 := x1;
+  y2 := y1;
+  FOR ii FROM 2 TO nn DO
+    dd := (ex[ii]-x1)^2/xm^2 + (ey[ii]-y1)^2/ym^2;
+    IF dd > dm THEN dm := dd; x2 := ex[ii]; y2 := ey[ii]; END;
+  END;
+  LINE_P(40+IP(x1/xm*272),150-IP(y1/ym*116),40+IP(x2/xm*272),150-IP(y2/ym*116),col);
+  IF rot <> "" THEN
+    TEXTOUT_P(rot,MAX(40,MIN(290,40+IP(x2/xm*272)-8)),MAX(34,MIN(140,150-IP(y2/ym*116)-4)),1,col);
+  END;
+  RETURN 1;
+END;
+
+// REGION FACTIBLE de un PL de 2 variables
+//  A: matriz m x 2, bv: lista de b, tp: lista (1 <=, 2 =, 3 >=), (xo,yo): optimo,
+//  c1,c2: coeficientes de Z; t1..t3: texto
+QGLP(tit, A, bv, tp, xo, yo, c1, c2, t1, t2, t3)
+BEGIN
+  LOCAL m, ii, jj, xm, ym, ok;
+  LOCAL xv, yv, vv, px, py, xi, yi;
+  m := SIZE(bv);
+  xi := 0;
+  yi := 0;
+  FOR ii FROM 1 TO m DO
+    IF A[ii,1] > 0 AND bv[ii] > 0 THEN xi := MAX(xi,bv[ii]/A[ii,1]); END;
+    IF A[ii,2] > 0 AND bv[ii] > 0 THEN yi := MAX(yi,bv[ii]/A[ii,2]); END;
+  END;
+  xm := 1.4*xo;
+  ym := 1.4*yo;
+  IF xi > 0 THEN xm := MAX(xm,MIN(xi*1.05,2.6*MAX(xo,0.0001))); END;
+  IF yi > 0 THEN ym := MAX(ym,MIN(yi*1.05,2.6*MAX(yo,0.0001))); END;
+  IF xm <= 0 THEN xm := MAX(xi*1.05,1); END;
+  IF ym <= 0 THEN ym := MAX(yi*1.05,1); END;
+  RECT();
+  QGTIT(tit);
+  FOR jj FROM 0 TO 28 DO
+    FOR ii FROM 0 TO 67 DO
+      xv := (ii+0.5)/68*xm;
+      yv := (28-jj+0.5)/29*ym;
+      ok := 1;
+      FOR px FROM 1 TO m DO
+        vv := A[px,1]*xv + A[px,2]*yv;
+        IF tp[px] == 1 AND vv > bv[px] THEN ok := 0; END;
+        IF tp[px] == 3 AND vv < bv[px] THEN ok := 0; END;
+        IF tp[px] == 2 AND ABS(vv-bv[px]) > 0.03*(ABS(bv[px])+1) THEN ok := 0; END;
+      END;
+      IF ok == 1 THEN
+        RECT_P(40+ii*4,34+jj*4,43+ii*4,37+jj*4,RGB(195,235,195),RGB(195,235,195));
+      END;
+    END;
+  END;
+  LINE_P(40,150,312,150,RGB(0,0,0));
+  LINE_P(40,34,40,150,RGB(0,0,0));
+  TEXTOUT_P("" + ROUND(xm,2),290,153,1,RGB(0,0,0));
+  TEXTOUT_P("" + ROUND(ym,2),1,34,1,RGB(0,0,0));
+  TEXTOUT_P("x1",300,140,1,RGB(0,0,0));
+  TEXTOUT_P("x2",44,34,1,RGB(0,0,0));
+  FOR ii FROM 1 TO m DO
+    QGCL(A[ii,1],A[ii,2],bv[ii],xm,ym,RGB(0,60,255),"R" + ii);
+  END;
+  QGCL(c1,c2,c1*xo+c2*yo,xm,ym,RGB(220,0,0),"Z");
+  px := 40+IP(xo/xm*272);
+  py := 150-IP(yo/ym*116);
+  RECT_P(px-3,py-3,px+3,py+3,RGB(200,0,0),RGB(200,0,0));
+  TEXTOUT_P(t1,4,170,2,RGB(0,0,0));
+  TEXTOUT_P(t2,4,188,2,RGB(0,0,0));
+  TEXTOUT_P(t3,4,206,2,RGB(190,0,0));
+  TEXTOUT_P("verde = region factible; rojo = Z",4,228,1,RGB(110,110,110));
+  QGNV();
+END;

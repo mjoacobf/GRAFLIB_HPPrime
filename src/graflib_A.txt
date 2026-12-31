@@ -1,0 +1,649 @@
+// ---------- navegacion de paginas (atras con Izq/Arriba, otra tecla = sigue) ----------
+// guarda las ultimas 9 paginas en G1..G9 (contador en L0)
+QGSV(kk)
+BEGIN
+  IF kk == 1 THEN DIMGROB_P(G1,320,240,RGB(255,255,255)); BLIT_P(G1,G0); END;
+  IF kk == 2 THEN DIMGROB_P(G2,320,240,RGB(255,255,255)); BLIT_P(G2,G0); END;
+  IF kk == 3 THEN DIMGROB_P(G3,320,240,RGB(255,255,255)); BLIT_P(G3,G0); END;
+  IF kk == 4 THEN DIMGROB_P(G4,320,240,RGB(255,255,255)); BLIT_P(G4,G0); END;
+  IF kk == 5 THEN DIMGROB_P(G5,320,240,RGB(255,255,255)); BLIT_P(G5,G0); END;
+  IF kk == 6 THEN DIMGROB_P(G6,320,240,RGB(255,255,255)); BLIT_P(G6,G0); END;
+  IF kk == 7 THEN DIMGROB_P(G7,320,240,RGB(255,255,255)); BLIT_P(G7,G0); END;
+  IF kk == 8 THEN DIMGROB_P(G8,320,240,RGB(255,255,255)); BLIT_P(G8,G0); END;
+  IF kk == 9 THEN DIMGROB_P(G9,320,240,RGB(255,255,255)); BLIT_P(G9,G0); END;
+END;
+
+QGLD(kk)
+BEGIN
+  IF kk == 1 THEN BLIT_P(G0,G1); END;
+  IF kk == 2 THEN BLIT_P(G0,G2); END;
+  IF kk == 3 THEN BLIT_P(G0,G3); END;
+  IF kk == 4 THEN BLIT_P(G0,G4); END;
+  IF kk == 5 THEN BLIT_P(G0,G5); END;
+  IF kk == 6 THEN BLIT_P(G0,G6); END;
+  IF kk == 7 THEN BLIT_P(G0,G7); END;
+  IF kk == 8 THEN BLIT_P(G0,G8); END;
+  IF kk == 9 THEN BLIT_P(G0,G9); END;
+END;
+
+// reinicia el historial de paginas (al empezar un analisis)
+QGHR()
+BEGIN
+  L0 := {0};
+END;
+
+// termina una pagina ya dibujada en G0: la guarda y espera una tecla.
+// Izq o Arriba = pagina anterior (hasta 9 atras); cualquier otra = siguiente.
+QGNV()
+BEGIN
+  LOCAL cn, ps, ky, fl;
+  cn := 0;
+  IF SIZE(L0) > 0 THEN cn := L0[1]; END;
+  cn := cn+1;
+  L0 := {cn};
+  QGSV(((cn-1) MOD 9)+1);
+  ps := cn;
+  fl := 0;
+  REPEAT
+    IF fl == 1 THEN QGLD(((ps-1) MOD 9)+1); END;
+    fl := 1;
+    TEXTOUT_P("pag " + ps,284,1,1,RGB(255,255,255));
+    TEXTOUT_P("< atras",284,10,1,RGB(200,215,255));
+    REPEAT
+      ky := GETKEY;
+    UNTIL ky < 0;
+    REPEAT
+      ky := GETKEY;
+      WAIT(0.02);
+    UNTIL ky >= 0;
+    IF ky == 7 OR ky == 2 THEN
+      ps := MAX(MAX(1,cn-8),ps-1);
+    ELSE
+      ps := ps+1;
+    END;
+  UNTIL ps > cn;
+END;
+
+QGF4(x)
+BEGIN
+  RETURN "" + ROUND(x,4);
+END;
+
+QGF6(x)
+BEGIN
+  RETURN "" + ROUND(x,6);
+END;
+
+QGGR(c)
+BEGIN
+  IF c == "m" THEN RETURN CHAR(956); END;
+  IF c == "s" THEN RETURN CHAR(963); END;
+  IF c == "c" THEN RETURN CHAR(967); END;
+  IF c == "d" THEN RETURN CHAR(948); END;
+  IF c == "a" THEN RETURN CHAR(945); END;
+  IF c == "b" THEN RETURN CHAR(946); END;
+  IF c == "r" THEN RETURN CHAR(961); END;
+  IF c == "l" THEN RETURN CHAR(955); END;
+  IF c == "S" THEN RETURN CHAR(8721); END;
+  IF c == "I" THEN RETURN CHAR(8747); END;
+  IF c == "F" THEN RETURN CHAR(934); END;
+  IF c == "p" THEN RETURN CHAR(177); END;
+  IF c == "n" THEN RETURN CHAR(8800); END;
+  IF c == "g" THEN RETURN CHAR(8805); END;
+  IF c == "e" THEN RETURN CHAR(8804); END;
+  IF c == "t" THEN RETURN CHAR(964); END;
+  IF c == "E" THEN RETURN CHAR(949); END;
+  IF c == "G" THEN RETURN CHAR(947); END;
+  RETURN c;
+END;
+
+// posicion de sub en txt (0 si no esta o txt vacio; INSTRING falla con "")
+QGIN(txt, sb)
+BEGIN
+  IF txt == "" THEN RETURN 0; END;
+  RETURN INSTRING(txt,sb);
+END;
+
+// numero con exactamente d decimales (para tablas): 33075 -> "33075.0000"
+QGFX(x, d)
+BEGIN
+  LOCAL s, p, k;
+  s := "" + ROUND(x,d);
+  IF QGIN(s,"E") > 0 THEN RETURN s; END;
+  p := QGIN(s,".");
+  IF p == 0 THEN
+    IF d == 0 THEN RETURN s; END;
+    s := s + ".";
+    k := 0;
+  ELSE
+    k := SIZE(s) - p;
+  END;
+  WHILE k < d DO
+    s := s + "0";
+    k := k + 1;
+  END;
+  RETURN s;
+END;
+
+// escribe texto plano y devuelve el x final (dr=0: solo mide)
+QGTX(x, y, txt, f, dr, col)
+BEGIN
+  LOCAL sz;
+  IF txt == "" THEN RETURN x; END;
+  sz := TEXTSIZE(txt,f);
+  IF dr == 1 THEN TEXTOUT_P(txt,x,y,f,col); END;
+  RETURN x+sz[1];
+END;
+
+// convierte los codigos $x de un grupo de sub/superindice en sus simbolos
+QGUG(s)
+BEGIN
+  LOCAL k, nn, o;
+  nn := SIZE(s);
+  o := "";
+  k := 1;
+  WHILE k <= nn DO
+    IF MID(s,k,1) == "$" AND k < nn THEN
+      o := o + QGGR(MID(s,k+1,1));
+      k := k+2;
+    ELSE
+      o := o + MID(s,k,1);
+      k := k+1;
+    END;
+  END;
+  RETURN o;
+END;
+
+// texto con subindices, exponentes, griegas y raya (sin fracciones ni raices)
+QGRT0(x, y, txt, f, dr, col)
+BEGIN
+  LOCAL k, nn, c, c2, run, xx;
+  LOCAL sz, fs, lc, gq;
+  LOCAL j, ex;
+  fs := MAX(1,f-2);
+  nn := SIZE(txt);
+  xx := x;
+  run := "";
+  k := 1;
+  WHILE k <= nn DO
+    c := MID(txt,k,1);
+    IF c == "_" OR c == "^" THEN
+      c2 := MID(txt,k+1,1);
+      IF c2 == "(" THEN
+        gq := QGIN(MID(txt,k+2,nn-k-1),")");
+        IF gq > 0 THEN
+          c2 := QGUG(MID(txt,k+2,gq-1));
+          k := k+gq+2;
+        ELSE
+          k := k+2;
+        END;
+      ELSE
+        j := k+2;
+        ex := 1;
+        WHILE ex == 1 DO
+          ex := 0;
+          IF j <= nn THEN
+            IF QGIN("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",MID(txt,j,1)) > 0 THEN
+              c2 := c2 + MID(txt,j,1);
+              j := j+1;
+              ex := 1;
+            END;
+          END;
+        END;
+        k := j;
+      END;
+      xx := QGTX(xx,y,run,f,dr,col);
+      run := "";
+      sz := TEXTSIZE(c2,fs);
+      IF dr == 1 THEN
+        IF c == "_" THEN
+          TEXTOUT_P(c2,xx,y+6,fs,col);
+        ELSE
+          TEXTOUT_P(c2,xx,y-4,fs,col);
+        END;
+      END;
+      xx := xx+sz[1];
+    ELSE
+      IF c == "$" THEN
+        c2 := MID(txt,k+1,1);
+        k := k+2;
+        IF c2 == "o" THEN
+          lc := RIGHT(run,1);
+          IF SIZE(run) > 1 THEN run := MID(run,1,SIZE(run)-1); ELSE run := ""; END;
+          xx := QGTX(xx,y,run,f,dr,col);
+          run := "";
+          sz := TEXTSIZE(lc,f);
+          IF dr == 1 THEN LINE_P(xx+1,y+1,xx+sz[1],y+1,col); END;
+          xx := QGTX(xx,y,lc,f,dr,col);
+        ELSE
+          run := run+QGGR(c2);
+        END;
+      ELSE
+        run := run+c;
+        k := k+1;
+      END;
+    END;
+  END;
+  RETURN QGTX(xx,y,run,f,dr,col);
+END;
+
+// anade la raiz cuadrada ($q ... hasta el final)
+QGRT1(x, y, txt, f, dr, col)
+BEGIN
+  LOCAL p, x1, wr, rest;
+  p := QGIN(txt,"$q");
+  IF p == 0 THEN RETURN QGRT0(x,y,txt,f,dr,col); END;
+  x1 := x;
+  IF p > 1 THEN x1 := QGRT0(x,y,MID(txt,1,p-1),f,dr,col); END;
+  rest := MID(txt,p+2,SIZE(txt)-p-1);
+  wr := QGRT0(0,0,rest,f,0,col);
+  IF dr == 1 THEN
+    LINE_P(x1,y+9,x1+3,y+15,col);
+    LINE_P(x1+3,y+15,x1+6,y+1,col);
+    LINE_P(x1+6,y+1,x1+9+wr,y+1,col);
+  END;
+  RETURN QGRT0(x1+8,y,rest,f,dr,col)+2;
+END;
+
+// formula completa con fracciones {num|den}; y = linea central del texto
+QGRT(x, y, txt, f, dr, col)
+BEGIN
+  LOCAL rest, p, q, fr, bb, nu;
+  LOCAL de, xx, wn, wd, ww;
+  rest := txt;
+  xx := x;
+  p := QGIN(rest,"{");
+  WHILE p > 0 DO
+    IF p > 1 THEN xx := QGRT1(xx,y,MID(rest,1,p-1),f,dr,col); END;
+    q := QGIN(rest,"}");
+    fr := MID(rest,p+1,q-p-1);
+    bb := QGIN(fr,"|");
+    nu := MID(fr,1,bb-1);
+    de := MID(fr,bb+1,SIZE(fr)-bb);
+    wn := QGRT1(0,0,nu,f,0,col);
+    wd := QGRT1(0,0,de,f,0,col);
+    ww := MAX(wn,wd)+4;
+    IF dr == 1 THEN
+      QGRT1(xx+IP((ww-wn)/2),y-12,nu,f,1,col);
+      QGRT1(xx+IP((ww-wd)/2),y+12,de,f,1,col);
+      LINE_P(xx,y+8,xx+ww,y+8,col);
+    END;
+    xx := xx+ww+2;
+    rest := MID(rest,q+1,SIZE(rest)-q);
+    p := QGIN(rest,"{");
+  END;
+  RETURN QGRT1(xx,y,rest,f,dr,col);
+END;
+
+// una linea de formula en la pantalla; devuelve la y de la linea siguiente
+QGLN(y, txt, col)
+BEGIN
+  LOCAL y0, xx;
+  y0 := y;
+  IF QGIN(txt,"{") > 0 THEN y0 := y+13; END;
+  xx := QGRT(6,y0,txt,3,1,col);
+  IF y0 > y THEN RETURN y+44; END;
+  RETURN y+22;
+END;
+
+QGTIT(tit)
+BEGIN
+  RECT_P(0,0,319,19,RGB(20,50,130),RGB(20,50,130));
+  TEXTOUT_P(tit,5,2,3,RGB(255,255,255));
+END;
+
+// parte un texto en lineas de a lo mas nn caracteres (corta en espacios)
+QGWS(txt, nn)
+BEGIN
+  LOCAL ou, s, ct;
+  ou := {};
+  s := txt;
+  WHILE SIZE(s) > nn DO
+    ct := nn;
+    WHILE ct > 1 AND MID(s,ct,1) <> " " DO
+      ct := ct-1;
+    END;
+    IF ct <= 1 THEN ct := nn; END;
+    ou := CONCAT(ou, {MID(s,1,ct)});
+    s := MID(s,ct+1,SIZE(s)-ct);
+  END;
+  RETURN CONCAT(ou, {s});
+END;
+
+// texto de conclusion: rj=1 rechaza Ho; ha = enunciado de Ha en palabras
+QGCC(rj, ha)
+BEGIN
+  IF rj == 1 THEN
+    RETURN "Conclusion: se rechaza Ho; hay evidencia de que " + ha + ".";
+  END;
+  RETURN "Conclusion: no se rechaza Ho; no hay evidencia de que " + ha + ".";
+END;
+
+// fracciones {a|b} -> (a)/(b), para partir lineas anchas
+QGLIN(s)
+BEGIN
+  LOCAL p, q, bb, fr, ou, rs0;
+  ou := "";
+  rs0 := s;
+  p := QGIN(rs0,"{");
+  WHILE p > 0 DO
+    q := QGIN(rs0,"}");
+    fr := MID(rs0,p+1,q-p-1);
+    bb := QGIN(fr,"|");
+    IF p > 1 THEN ou := ou + MID(rs0,1,p-1); END;
+    ou := ou + "(" + MID(fr,1,bb-1) + ") / (" + MID(fr,bb+1,SIZE(fr)-bb) + ")";
+    IF q < SIZE(rs0) THEN rs0 := MID(rs0,q+1,SIZE(rs0)-q); ELSE rs0 := ""; END;
+    p := QGIN(rs0,"{");
+  END;
+  RETURN ou + rs0;
+END;
+
+// parte s en lineas que caben en la pantalla con la fuente f (corta en espacios)
+QGFIT(s, f)
+BEGIN
+  LOCAL ou, ln, wd, k, nn, c;
+  IF QGRT(0,0,s,f,0,0) <= 310 THEN RETURN {s}; END;
+  s := QGLIN(s);
+  ou := {};
+  ln := "";
+  wd := "";
+  nn := SIZE(s);
+  FOR k FROM 1 TO nn+1 DO
+    c := " ";
+    IF k <= nn THEN c := MID(s,k,1); END;
+    IF c == " " THEN
+      IF wd <> "" THEN
+        IF ln == "" THEN
+          ln := wd;
+        ELSE
+          IF QGRT(0,0,ln + " " + wd,f,0,0) > 310 THEN
+            ou := CONCAT(ou, {ln});
+            ln := "   " + wd;
+          ELSE
+            ln := ln + " " + wd;
+          END;
+        END;
+        wd := "";
+      END;
+    ELSE
+      wd := wd + c;
+    END;
+  END;
+  IF ln <> "" THEN ou := CONCAT(ou, {ln}); END;
+  RETURN ou;
+END;
+
+// prepara las lineas de una pagina: quita vacias y parte las anchas (conserva el prefijo)
+QGEXP(lst)
+BEGIN
+  LOCAL ou, ii, kk, s, c1, pre;
+  LOCAL f, tl;
+  ou := {};
+  FOR ii FROM 1 TO SIZE(lst) DO
+    s := lst[ii];
+    c1 := MID(s,1,1);
+    pre := "";
+    f := 3;
+    IF c1 == "&" OR c1 == "%" OR c1 == "*" OR c1 == "#" OR c1 == "!" THEN
+      pre := c1;
+      IF SIZE(s) > 1 THEN s := MID(s,2,SIZE(s)-1); ELSE s := ""; END;
+    END;
+    IF pre == "&" OR pre == "%" OR pre == "*" THEN f := 2; END;
+    IF s <> "" THEN
+      tl := QGFIT(s,f);
+      FOR kk FROM 1 TO SIZE(tl) DO
+        ou := CONCAT(ou, {pre + tl[kk]});
+      END;
+    END;
+  END;
+  RETURN ou;
+END;
+
+// alto en pantalla de una linea ya preparada
+QGALT(s)
+BEGIN
+  LOCAL c1;
+  c1 := MID(s,1,1);
+  IF c1 == "&" OR c1 == "%" OR c1 == "*" THEN
+    RETURN IFTE(QGIN(s,"{") > 0, 36, 18);
+  END;
+  RETURN IFTE(QGIN(s,"{") > 0, 44, 22);
+END;
+
+// dibuja una linea preparada en y; devuelve la y siguiente
+QGDL(y, s)
+BEGIN
+  LOCAL c1, col;
+  c1 := MID(s,1,1);
+  col := RGB(0,0,0);
+  IF c1 == "&" OR c1 == "#" THEN col := RGB(20,50,160); END;
+  IF c1 == "*" THEN col := RGB(90,90,90); END;
+  IF c1 == "!" THEN col := RGB(190,0,0); END;
+  IF c1 == "&" OR c1 == "%" OR c1 == "*" THEN
+    s := MID(s,2,SIZE(s)-1);
+    IF QGIN(s,"{") > 0 THEN
+      QGRT(6,y+11,s,2,1,col);
+      RETURN y+36;
+    END;
+    QGRT(6,y,s,2,1,col);
+    RETURN y+18;
+  END;
+  IF c1 == "#" OR c1 == "!" THEN s := MID(s,2,SIZE(s)-1); END;
+  RETURN QGLN(y,s,col);
+END;
+
+// suma escrita "a + b + c" (si son muchos: 8 primeros, ..., 2 ultimos)
+QGSM(lt)
+BEGIN
+  LOCAL ou, k, n;
+  n := SIZE(lt);
+  ou := "";
+  FOR k FROM 1 TO n DO
+    IF n <= 14 OR k <= 8 OR k >= n-1 THEN
+      IF ou <> "" THEN ou := ou + " + "; END;
+      ou := ou + lt[k];
+    ELSE
+      IF k == 9 THEN ou := ou + " + ..."; END;
+    END;
+  END;
+  RETURN ou;
+END;
+
+// numero redondeado a d decimales, entre parentesis si es negativo
+QGNB(x, d)
+BEGIN
+  IF x < 0 THEN RETURN "(" + ROUND(x,d) + ")"; END;
+  RETURN "" + ROUND(x,d);
+END;
+
+// los valores de una lista escritos como suma: "a + b + c"
+QGLS(lt)
+BEGIN
+  LOCAL ou, k;
+  ou := {};
+  FOR k FROM 1 TO SIZE(lt) DO
+    ou := CONCAT(ou, {QGNB(lt[k],4)});
+  END;
+  RETURN QGSM(ou);
+END;
+
+// "(x - c)^2 + ..." para cada valor de la lista
+QGSQ(lt, c)
+BEGIN
+  LOCAL ou, k;
+  ou := {};
+  FOR k FROM 1 TO SIZE(lt) DO
+    ou := CONCAT(ou, {"(" + ROUND(lt[k],4) + " - " + QGNB(c,4) + ")^2"});
+  END;
+  RETURN QGSM(ou);
+END;
+
+// "x^k + ..." para cada valor de la lista
+QGPW(lt, kk)
+BEGIN
+  LOCAL ou, k;
+  ou := {};
+  FOR k FROM 1 TO SIZE(lt) DO
+    ou := CONCAT(ou, {QGNB(lt[k],4) + "^" + kk});
+  END;
+  RETURN QGSM(ou);
+END;
+
+// pagina de formulas. Prefijos: "#" formula (azul, grande) | "!" resultado (rojo, grande)
+// | "&" formula (azul, mediana) | "%" sustitucion (negro, mediana) | "*" nota (gris, mediana)
+// | sin prefijo = sustitucion (negro, grande). Si no cabe, sigue en otra pagina.
+QGPAG(tit, lst)
+BEGIN
+  LOCAL y, ii, s, c1, np;
+  LOCAL ls, hh;
+  ls := QGEXP(lst);
+  RECT();
+  QGTIT(tit);
+  y := 26;
+  np := 1;
+  FOR ii FROM 1 TO SIZE(ls) DO
+    s := ls[ii];
+    c1 := MID(s,1,1);
+    hh := QGALT(s);
+    // una formula no se separa de su reemplazo, ni el reemplazo de su resultado
+    IF ii < SIZE(ls) THEN
+      IF c1 == "#" OR c1 == "&" OR MID(ls[ii+1],1,1) == "!" THEN hh := hh + QGALT(ls[ii+1]); END;
+    END;
+    IF y > 26 AND y + hh > 232 THEN
+      TEXTOUT_P("Der: sigue   Izq: atras",5,228,1,RGB(110,110,110));
+      QGNV();
+      np := np+1;
+      RECT();
+      QGTIT(tit + " (" + np + ")");
+      y := 26;
+    END;
+    y := QGDL(y,s);
+  END;
+  TEXTOUT_P("Der: sigue   Izq: atras",5,228,1,RGB(110,110,110));
+  QGNV();
+END;
+
+// 3) regla de decision en texto (para pruebas sin curva continua)
+//  rule: regla en palabras/formula; vl: lineas con los valores (prefijos de QGPAG);
+//  rj: 1 rechaza; ha: Ha en palabras (para la conclusion)
+QGRD(tit, rule, vl, rj, ha)
+BEGIN
+  LOCAL ls, cc, ii;
+  ls := {"&" + rule};
+  FOR ii FROM 1 TO SIZE(vl) DO
+    ls := CONCAT(ls, {vl[ii]});
+  END;
+  IF rj == 1 THEN
+    ls := CONCAT(ls, {"!Decision: SE RECHAZA Ho"});
+  ELSE
+    ls := CONCAT(ls, {"!Decision: NO se rechaza Ho"});
+  END;
+  cc := QGWS(QGCC(rj, ha), 42);
+  FOR ii FROM 1 TO SIZE(cc) DO
+    ls := CONCAT(ls, {"*" + cc[ii]});
+  END;
+  QGPAG(tit, ls);
+END;
+
+// tres lineas de texto bajo un grafico: t1, t2 y t3 = decision (rojo); si t3 trae "decision|conclusion"
+// la conclusion se escribe aparte (azul, letra chica)
+QGT3(t1, t2, t3)
+BEGIN
+  LOCAL p, cc, ii;
+  TEXTOUT_P(t1,4,154,2,RGB(0,0,0));
+  TEXTOUT_P(t2,4,168,2,RGB(0,0,0));
+  p := QGIN(t3,"|");
+  IF p == 0 THEN
+    TEXTOUT_P(t3,4,182,2,RGB(190,0,0));
+  ELSE
+    TEXTOUT_P(MID(t3,1,p-1),4,182,2,RGB(190,0,0));
+    cc := QGWS(MID(t3,p+1,SIZE(t3)-p),54);
+    FOR ii FROM 1 TO MIN(3,SIZE(cc)) DO
+      TEXTOUT_P(cc[ii],4,188+11*ii,1,RGB(20,50,160));
+    END;
+  END;
+END;
+
+// anchos de columna de una tabla (texto con fuente f)
+QGTW(hd, rw, f)
+BEGIN
+  LOCAL nc, ii, jj, wd, sz, tt;
+  nc := SIZE(hd);
+  wd := MAKELIST(0, ii, 1, nc);
+  FOR ii FROM 1 TO nc DO
+    sz := TEXTSIZE(hd[ii],f);
+    wd[ii] := sz[1];
+  END;
+  FOR jj FROM 1 TO SIZE(rw) DO
+    tt := rw[jj];
+    FOR ii FROM 1 TO SIZE(tt) DO
+      sz := TEXTSIZE(tt[ii],f);
+      wd[ii] := MAX(wd[ii],sz[1]);
+    END;
+  END;
+  RETURN wd;
+END;
+
+// pagina con una tabla (p. ej. ANOVA). hd: encabezados, rw: lista de filas (listas de
+// textos), nt: lineas debajo (mismos prefijos que QGPAG)
+QGTAB(tit, hd, rw, nt)
+BEGIN
+  LOCAL nc, nr, ii, jj, f, wd, xs, y;
+  LOCAL tw, tt, s, c1, x0;
+  RECT();
+  QGTIT(tit);
+  nc := SIZE(hd);
+  nr := SIZE(rw);
+  f := 2;
+  wd := QGTW(hd, rw, f);
+  tw := 0;
+  FOR ii FROM 1 TO nc DO
+    tw := tw + wd[ii] + 8;
+  END;
+  IF tw > 316 THEN
+    f := 1;
+    wd := QGTW(hd, rw, f);
+    tw := 0;
+    FOR ii FROM 1 TO nc DO
+      tw := tw + wd[ii] + 8;
+    END;
+  END;
+  x0 := 2;
+  xs := MAKELIST(0, ii, 1, nc+1);
+  xs[1] := x0;
+  FOR ii FROM 1 TO nc DO
+    xs[ii+1] := xs[ii] + wd[ii] + 8;
+  END;
+  RECT_P(x0,26,xs[nc+1],45,RGB(215,228,250),RGB(215,228,250));
+  FOR ii FROM 0 TO nr+1 DO
+    LINE_P(x0,26+19*ii,xs[nc+1],26+19*ii,RGB(60,60,60));
+  END;
+  FOR ii FROM 1 TO nc+1 DO
+    LINE_P(xs[ii],26,xs[ii],26+19*(nr+1),RGB(60,60,60));
+  END;
+  FOR ii FROM 1 TO nc DO
+    TEXTOUT_P(hd[ii],xs[ii]+4,29,f,RGB(20,50,160));
+  END;
+  FOR jj FROM 1 TO nr DO
+    tt := rw[jj];
+    FOR ii FROM 1 TO SIZE(tt) DO
+      TEXTOUT_P(tt[ii],xs[ii]+4,29+19*jj,f,RGB(0,0,0));
+    END;
+  END;
+  y := 26+19*(nr+1)+8;
+  tt := QGEXP(nt);
+  nt := {};
+  c1 := 0;
+  FOR ii FROM 1 TO SIZE(tt) DO
+    s := tt[ii];
+    IF c1 == 0 AND y + QGALT(s) > 232 THEN c1 := 1; END;
+    IF c1 == 0 THEN
+      y := QGDL(y,s);
+    ELSE
+      nt := CONCAT(nt, {s});
+    END;
+  END;
+  TEXTOUT_P("Der: sigue   Izq: atras",5,228,1,RGB(110,110,110));
+  QGNV();
+  IF SIZE(nt) > 0 THEN QGPAG(tit + " (sigue)", nt); END;
+END;

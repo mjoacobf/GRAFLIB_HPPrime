@@ -1,0 +1,190 @@
+// ---------- matrices X'X, X'Y, Y'Y, inv(X'X) y beta entre corchetes ----------
+// numero con s cifras significativas (restos de redondeo -> 0)
+QGMS(x, s)
+BEGIN
+  LOCAL ee;
+  IF ABS(x) < 1E-11 THEN RETURN "0"; END;
+  ee := FLOOR(LOG(ABS(x)));
+  IF ee < -3 THEN RETURN "" + ROUND(x/10^ee, s-1) + "E" + ee; END;
+  IF ee >= s-1 THEN RETURN "" + ROUND(x,0); END;
+  RETURN "" + ROUND(x, s-1-ee);
+END;
+
+// anchos de las columnas c1..c2 (cl = lista de filas de textos)
+QGMW(cl, c1, c2, f)
+BEGIN
+  LOCAL wd, ii, jj, wm, rw, sz;
+  wd := {};
+  FOR jj FROM c1 TO c2 DO
+    wm := 0;
+    FOR ii FROM 1 TO SIZE(cl) DO
+      rw := cl[ii];
+      sz := TEXTSIZE(rw[jj], f);
+      wm := MAX(wm, sz[1]);
+    END;
+    wd := CONCAT(wd, {wm});
+  END;
+  RETURN wd;
+END;
+
+// ancho total de la matriz con sus corchetes
+QGMBW(wd)
+BEGIN
+  LOCAL ii, tw;
+  tw := 4;
+  FOR ii FROM 1 TO SIZE(wd) DO
+    tw := tw + wd[ii] + 8;
+  END;
+  RETURN tw;
+END;
+
+// dibuja entre corchetes las columnas desde c1 en (x,y); filas de 14 px
+QGMBX(x, y, cl, c1, wd, f)
+BEGIN
+  LOCAL ii, jj, cx, rw, sz, hh;
+  LOCAL xr, st;
+  hh := 14*SIZE(cl) + 2;
+  xr := x + QGMBW(wd);
+  LINE_P(x,y,x,y+hh);
+  LINE_P(x,y,x+4,y);
+  LINE_P(x,y+hh,x+4,y+hh);
+  LINE_P(xr,y,xr,y+hh);
+  LINE_P(xr-4,y,xr,y);
+  LINE_P(xr-4,y+hh,xr,y+hh);
+  cx := x+6;
+  FOR jj FROM 1 TO SIZE(wd) DO
+    FOR ii FROM 1 TO SIZE(cl) DO
+      rw := cl[ii];
+      st := rw[c1+jj-1];
+      sz := TEXTSIZE(st, f);
+      TEXTOUT_P(st, cx+IP((wd[jj]-sz[1])/2), y+2+14*(ii-1), f, RGB(0,0,0));
+    END;
+    cx := cx + wd[jj] + 8;
+  END;
+END;
+
+// una matriz sola; si no cabe se reparte en paginas (11 filas por pagina)
+QGMPG(tit, lab, cl, nc, nt)
+BEGIN
+  LOCAL f, c1, c2, wd, go, nr;
+  LOCAL r1, r2, ii, sb, tx;
+  nr := SIZE(cl);
+  f := 2;
+  wd := QGMW(cl, 1, nc, f);
+  IF QGMBW(wd) > 314 THEN f := 1; END;
+  FOR r1 FROM 1 TO nr STEP 11 DO
+    r2 := MIN(nr, r1+10);
+    sb := {};
+    FOR ii FROM r1 TO r2 DO
+      sb := CONCAT(sb, {cl[ii]});
+    END;
+    c1 := 1;
+    WHILE c1 <= nc DO
+      c2 := c1;
+      go := 1;
+      WHILE go == 1 DO
+        go := 0;
+        IF c2 < nc THEN
+          wd := QGMW(cl, c1, c2+1, f);
+          IF QGMBW(wd) <= 314 THEN c2 := c2+1; go := 1; END;
+        END;
+      END;
+      wd := QGMW(cl, c1, c2, f);
+      tx := lab;
+      IF nr > 11 THEN tx := tx + "  fil " + r1 + "-" + r2; END;
+      IF c1 > 1 OR c2 < nc THEN tx := tx + "  col " + c1 + "-" + c2; END;
+      RECT();
+      QGTIT(tit);
+      TEXTOUT_P(tx, 6, 27, 2, RGB(20,50,160));
+      QGMBX(IP((320-QGMBW(wd))/2), 45, sb, c1, wd, f);
+      TEXTOUT_P(nt, 6, 212, 2, RGB(190,0,0));
+      QGNV();
+      c1 := c2+1;
+    END;
+  END;
+END;
+
+// rotulo "b = (X'X)^-1 X'Y" con la letra beta y su sombrero
+QGMLB(x, y)
+BEGIN
+  TEXTOUT_P(CHAR(946) + " = (X'X)^-1 X'Y", x, y, 2, RGB(20,50,160));
+  TEXTOUT_P("^", x+1, y-4, 2, RGB(20,50,160));
+END;
+
+// XX, XI matrices p x p; Xy, bt listas; nm nombres; nt nota bajo la pagina 1
+QGMAT(XX, Xy, yty, XI, bt, nm, n, nt)
+BEGIN
+  LOCAL p, ii, jj, f, ca, cb;
+  LOCAL ci, cv, rw, wa, wb, tw;
+  LOCAL x0, yb, ys;
+  p := SIZE(bt);
+  ca := {};
+  cb := {};
+  ci := {};
+  cv := {};
+  FOR ii FROM 1 TO p DO
+    rw := {};
+    FOR jj FROM 1 TO p DO
+      rw := CONCAT(rw, {QGMS(XX[ii,jj], 6)});
+    END;
+    ca := CONCAT(ca, {rw});
+    rw := {};
+    FOR jj FROM 1 TO p DO
+      rw := CONCAT(rw, {QGMS(XI[ii,jj], 5)});
+    END;
+    ci := CONCAT(ci, {rw});
+    cv := CONCAT(cv, {{QGMS(Xy[ii], 7)}});
+    cb := CONCAT(cb, {{QGMS(bt[ii], 6)}});
+  END;
+  ys := "Y'Y = " + QGMS(yty, 7);
+
+  // pagina X'X, X'Y, Y'Y
+  f := 2;
+  wa := QGMW(ca, 1, p, f);
+  wb := QGMW(cv, 1, 1, f);
+  tw := QGMBW(wa) + 10 + QGMBW(wb);
+  IF tw > 316 THEN
+    f := 1;
+    wa := QGMW(ca, 1, p, f);
+    wb := QGMW(cv, 1, 1, f);
+    tw := QGMBW(wa) + 10 + QGMBW(wb);
+  END;
+  IF tw <= 316 AND p <= 10 THEN
+    x0 := IP((320-tw)/2);
+    RECT();
+    QGTIT("X'X, X'Y, Y'Y   (n = " + n + ")");
+    TEXTOUT_P("X'X =", x0, 27, 2, RGB(20,50,160));
+    QGMBX(x0, 45, ca, 1, wa, f);
+    TEXTOUT_P("X'Y =", x0+QGMBW(wa)+10, 27, 2, RGB(20,50,160));
+    QGMBX(x0+QGMBW(wa)+10, 45, cv, 1, wb, f);
+    TEXTOUT_P(ys, x0, MIN(45+14*p+12, 196), 3, RGB(0,0,0));
+    TEXTOUT_P(nt, 6, 214, 2, RGB(190,0,0));
+    QGNV();
+  ELSE
+    QGMPG("Matriz X'X", "X'X =", ca, p, nt);
+    QGMPG("Vector X'Y", "X'Y =", cv, 1, ys);
+  END;
+
+  // pagina inv(X'X) y beta
+  f := 2;
+  wa := QGMW(ci, 1, p, f);
+  IF QGMBW(wa) > 316 THEN f := 1; wa := QGMW(ci, 1, p, f); END;
+  wb := QGMW(cb, 1, 1, 2);
+  IF QGMBW(wa) <= 316 AND p <= 6 THEN
+    RECT();
+    QGTIT("Inversa y estimadores");
+    TEXTOUT_P("(X'X)^-1 =", IP((320-QGMBW(wa))/2), 25, 2, RGB(20,50,160));
+    QGMBX(IP((320-QGMBW(wa))/2), 40, ci, 1, wa, f);
+    yb := 40 + 14*p + 9;
+    x0 := MAX(IP((320-QGMBW(wb))/2), 150);
+    QGMLB(6, yb);
+    QGMBX(x0, yb, cb, 1, wb, 2);
+    FOR ii FROM 1 TO p DO
+      TEXTOUT_P(nm[ii], x0-22, yb+2+14*(ii-1), 2, RGB(110,110,110));
+    END;
+    QGNV();
+  ELSE
+    QGMPG("Inversa", "(X'X)^-1 =", ci, p, "Var(b) = CME (X'X)^-1");
+    QGMPG("Estimadores", "b = (X'X)^-1 X'Y  (b0 arriba)", cb, 1, "");
+  END;
+END;

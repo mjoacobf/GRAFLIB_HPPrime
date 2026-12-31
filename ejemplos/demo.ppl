@@ -1,0 +1,100 @@
+#pragma mode( separator(.,;) integer(h32) )
+
+// GRAFDEMO: un ejemplo de cada tipo de pantalla de GRAFLIB.
+
+GDTEXTO()
+BEGIN
+  QGPAG("Formulas", {"#x$o = {$S x_i|n}", "%x$o = {" + 40 + "|" + 5 + "}", "!x$o = 8", "&s = $q{$S (x_i - x$o)^2|n - 1}", "*Nota: $m = media, $s = desviacion"});
+END;
+
+GDTABLA()
+BEGIN
+  QGTAB("Tabla corta", {"Fuente", "SC", "gl"}, {{"Trat", "120.5", "2"}, {"Error", "60.0", "12"}}, {"*Lineas bajo la tabla"});
+END;
+
+GDLARGA()
+BEGIN
+  LOCAL rw, kk;
+  rw := {};
+  FOR kk FROM 1 TO 25 DO
+    rw := CONCAT(rw, {{"" + kk, QGFD(kk^2, 4), QGFD(SQRT(kk), 4)}});
+  END;
+  QGTBL("Tabla paginada", {"k", "k^2", "raiz"}, rw, 1, "25 filas");
+END;
+
+GDREGLA()
+BEGIN
+  LOCAL st, cr, pv;
+  st := 2.3;
+  cr := STUDENT_ICDF(12, 0.95);
+  pv := 1 - STUDENT_CDF(12, st);
+  QGGRC(1, 12, 0, st, -cr, cr, 1, "tc", "Regla de decision", QGHA(1, "m", "8"), pv, 0.05, st >= cr, "Hay evidencia de que la media supera 8.");
+END;
+
+GDINTERV()
+BEGIN
+  LOCAL cr;
+  cr := NORMALD_ICDF(0.975);
+  QGIC(4, 0, 0, -cr, cr, "Intervalo de confianza", "Media = 10   EE = 0.5", "IC 95%: 9.02 a 10.98", "El valor 8 queda fuera");
+  QGERR("Errores I y II", 0, 1, 0.4, -1E10, 0.658, 1, 0.05, 0.196, "Ho: mu=0  Ha: mu=1");
+END;
+
+GDPUNTOS()
+BEGIN
+  LOCAL xs, ys;
+  xs := {1, 2, 3, 4, 5, 6};
+  ys := {2.1, 3.9, 6.2, 7.8, 10.1, 12.2};
+  QGSC2("Dispersion y recta", xs, ys, {}, {}, 0, 2.02, 1, {3.5, 7.07}, "y = 0 + 2.02 x", "Cuadro rojo: (3.5, 7.07)", "");
+END;
+
+GDBARRAS()
+BEGIN
+  QGBR("Barras con referencia", {"A", "B", "C", "D"}, {4, 7, 3, 9}, 5.75, "Linea roja = media", "", "");
+  QGBAR("Binomial(8, 0.5)", {0.0039, 0.0313, 0.1094, 0.2188, 0.2734, 0.2188, 0.1094, 0.0313, 0.0039}, 0, 0, 8, 6, "Observado: 6", "Rechazo: 0 u 8", "NO se rechaza Ho");
+END;
+
+GDCURVAS()
+BEGIN
+  LOCAL xs, y1, y2, kk, xv;
+  xs := {};
+  y1 := {};
+  y2 := {};
+  FOR kk FROM 0 TO 30 DO
+    xv := kk / 5;
+    xs := CONCAT(xs, {xv});
+    y1 := CONCAT(y1, {EXP(-xv / 2)});
+    y2 := CONCAT(y2, {1 - EXP(-xv / 2)});
+  END;
+  QG2C("Dos curvas", xs, y1, y2, "exp(-x/2)", "1 - exp(-x/2)");
+END;
+
+GDPL()
+BEGIN
+  QGLP("Region factible", [[1, 0], [0, 2], [3, 2]], {4, 12, 18}, {1, 1, 1}, 2, 6, 3, 5, "Max Z = 3 x1 + 5 x2", "x1 = 2, x2 = 6", "Z = 36");
+END;
+
+GDMATRIZ()
+BEGIN
+  QGMAT([[5, 15], [15, 55]], {30, 110}, 220, [[1.1, -0.3], [-0.3, 0.1]], {0, 2}, {"b0", "b1"}, 5, "Modelo y = b0 + b1 x");
+END;
+
+EXPORT GRAFDEMO()
+BEGIN
+  LOCAL op;
+  op := 1;
+  REPEAT
+    CHOOSE(op, "GRAFLIB demo", {"Formulas", "Tabla corta", "Tabla paginada", "Regla de decision", "IC y errores I/II", "Dispersion", "Barras", "Dos curvas", "Region factible", "Matrices"});
+    IF op <> 0 THEN QGHR(); END;
+    IF op == 1 THEN GDTEXTO(); END;
+    IF op == 2 THEN GDTABLA(); END;
+    IF op == 3 THEN GDLARGA(); END;
+    IF op == 4 THEN GDREGLA(); END;
+    IF op == 5 THEN GDINTERV(); END;
+    IF op == 6 THEN GDPUNTOS(); END;
+    IF op == 7 THEN GDBARRAS(); END;
+    IF op == 8 THEN GDCURVAS(); END;
+    IF op == 9 THEN GDPL(); END;
+    IF op == 10 THEN GDMATRIZ(); END;
+  UNTIL op == 0;
+  PRINT("--- fin ---");
+END;

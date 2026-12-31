@@ -1,0 +1,237 @@
+// ---------- numeros con decimales fijos ----------
+// v con exactamente dc decimales (no depende del formato de la calculadora)
+QGFD(v, dc)
+BEGIN
+  LOCAL av, wi, fr, s, sg;
+  IF TYPE(v) <> 0 AND TYPE(v) <> 1 THEN RETURN "" + v; END;
+  av := ROUND(ABS(v), dc);
+  IF av >= 100000000000 THEN RETURN "" + v; END;
+  wi := IP(av);
+  fr := ROUND((av-wi)*10^dc, 0);
+  s := "" + IP(fr);
+  WHILE SIZE(s) < dc DO s := "0" + s; END;
+  sg := "";
+  IF v < 0 AND av > 0 THEN sg := "-"; END;
+  RETURN sg + IP(wi) + "." + s;
+END;
+
+QGF7(v)
+BEGIN
+  RETURN QGFD(v, 7);
+END;
+
+// 7 decimales; 10 si el numero es muy chico (para no perder cifras)
+QGF7S(v)
+BEGIN
+  IF v <> 0 AND ABS(v) < 0.001 THEN RETURN QGFD(v, 10); END;
+  RETURN QGFD(v, 7);
+END;
+
+// ---------- tablas paginadas ----------
+// una pagina: columnas cols (indices) y filas r1..r2
+QGTBP(tit, hd, rw, cols, r1, r2, wd, f, nt)
+BEGIN
+  LOCAL ii, jj, cc, nk, xp, tt;
+  LOCAL sz, yy, nf, tw, s;
+  RECT();
+  QGTIT(tit);
+  nk := SIZE(cols);
+  nf := r2 - r1 + 1;
+  tw := 2;
+  FOR ii FROM 1 TO nk DO
+    cc := cols[ii];
+    tw := tw + wd[cc] + 8;
+  END;
+  RECT_P(2,24,tw,39,RGB(215,228,250),RGB(215,228,250));
+  FOR jj FROM 0 TO nf+1 DO
+    LINE_P(2,24+15*jj,tw,24+15*jj,RGB(90,90,90));
+  END;
+  xp := 2;
+  LINE_P(xp,24,xp,24+15*(nf+1),RGB(90,90,90));
+  FOR ii FROM 1 TO nk DO
+    cc := cols[ii];
+    sz := TEXTSIZE(hd[cc],f);
+    TEXTOUT_P(hd[cc],xp+4+IP((wd[cc]-sz[1])/2),25,f,RGB(20,50,160));
+    FOR jj FROM 1 TO nf DO
+      tt := rw[r1+jj-1];
+      s := tt[cc];
+      IF s <> "" THEN
+        sz := TEXTSIZE(s,f);
+        TEXTOUT_P(s,xp+4+wd[cc]-sz[1],25+15*jj,f,RGB(0,0,0));
+      END;
+    END;
+    xp := xp + wd[cc] + 8;
+    LINE_P(xp,24,xp,24+15*(nf+1),RGB(90,90,90));
+  END;
+  yy := 24+15*(nf+1)+3;
+  IF nt <> "" THEN TEXTOUT_P(nt,4,MIN(yy,213),2,RGB(190,0,0)); END;
+  TEXTOUT_P("Der: sigue   Izq: atras",5,229,1,RGB(110,110,110));
+  QGNV();
+END;
+
+// ancho de la columna k con letra chica
+QGTW1(hd, rw, k)
+BEGIN
+  LOCAL jj, wm, sz, tt;
+  sz := TEXTSIZE(hd[k],1);
+  wm := sz[1];
+  FOR jj FROM 1 TO SIZE(rw) DO
+    tt := rw[jj];
+    sz := TEXTSIZE(tt[k],1);
+    wm := MAX(wm, sz[1]);
+  END;
+  RETURN wm;
+END;
+
+// tabla de cualquier tamano: 11 filas por pagina; si no caben las columnas se
+// reparten en varias paginas repitiendo las fx primeras. rw: lista de filas
+// (listas de textos). nt: nota en rojo bajo la tabla ("" si no hay)
+QGTBL(tit, hd, rw, fx, nt)
+BEGIN
+  LOCAL nc, nr, f, wd, fw, mw;
+  LOCAL ii, c1, c2, tw, grps, go;
+  LOCAL cols, nb, bk, gg, ng, r1;
+  LOCAL r2, pg, tp, tx;
+  nc := SIZE(hd);
+  nr := SIZE(rw);
+  IF nr == 0 THEN RETURN 0; END;
+  f := 2;
+  wd := QGTW(hd, rw, f);
+  fw := 0;
+  FOR ii FROM 1 TO fx DO fw := fw + wd[ii] + 8; END;
+  mw := 0;
+  FOR ii FROM fx+1 TO nc DO mw := MAX(mw, wd[ii] + 8); END;
+  tw := 0;
+  FOR ii FROM 1 TO nc DO tw := tw + wd[ii] + 8; END;
+  c1 := 0;
+  FOR ii FROM 1 TO nc DO c1 := c1 + QGTW1(hd, rw, ii) + 8; END;
+  IF fw + mw > 314 OR (tw > 314 AND c1 <= 314) THEN
+    f := 1;
+    wd := QGTW(hd, rw, f);
+    fw := 0;
+    FOR ii FROM 1 TO fx DO fw := fw + wd[ii] + 8; END;
+  END;
+  grps := {};
+  c1 := fx+1;
+  WHILE c1 <= nc DO
+    tw := fw;
+    c2 := c1-1;
+    go := 1;
+    WHILE go == 1 DO
+      IF c2 >= nc THEN
+        go := 0;
+      ELSE
+        IF tw + wd[c2+1] + 8 > 314 AND c2 >= c1 THEN
+          go := 0;
+        ELSE
+          tw := tw + wd[c2+1] + 8;
+          c2 := c2+1;
+        END;
+      END;
+    END;
+    grps := CONCAT(grps, {c1, c2});
+    c1 := c2+1;
+  END;
+  IF SIZE(grps) == 0 THEN grps := {fx+1, fx}; END;
+  ng := SIZE(grps)/2;
+  nb := CEILING(nr/11);
+  tp := ng*nb;
+  pg := 0;
+  FOR gg FROM 1 TO ng DO
+    cols := MAKELIST(ii, ii, 1, fx);
+    FOR ii FROM grps[2*gg-1] TO grps[2*gg] DO cols := CONCAT(cols, {ii}); END;
+    FOR bk FROM 1 TO nb DO
+      r1 := (bk-1)*11 + 1;
+      r2 := MIN(nr, bk*11);
+      pg := pg + 1;
+      tx := tit;
+      IF tp > 1 THEN tx := tit + "  " + IP(pg) + "/" + IP(tp); END;
+      QGTBP(tx, hd, rw, cols, r1, r2, wd, f, nt);
+    END;
+  END;
+  RETURN 1;
+END;
+
+// la misma tabla en crudo en el Terminal
+QGTPR(tit, hd, rw)
+BEGIN
+  LOCAL ii, jj, tt;
+  PRINT(tit);
+  FOR ii FROM 1 TO SIZE(rw) DO
+    tt := rw[ii];
+    PRINT("- " + hd[1] + " = " + tt[1]);
+    FOR jj FROM 2 TO SIZE(tt) DO
+      IF tt[jj] <> "" THEN PRINT("  " + hd[jj] + " = " + tt[jj]); END;
+    END;
+  END;
+END;
+
+// ---------- dos curvas en los mismos ejes (con cuadricula y leyenda) ----------
+QG2C(tit, xs, y1, y2, n1, n2)
+BEGIN
+  LOCAL nn, ii, xa, xb, ya, yb;
+  LOCAL sx, sy, px, py, qx, qy;
+  LOCAL pd, nk, kk, vv, lb, sz;
+  LOCAL cu, col, yl;
+  nn := SIZE(xs);
+  xa := xs[1];
+  xb := xs[nn];
+  ya := 0;
+  yb := 0;
+  FOR ii FROM 1 TO nn DO
+    ya := MIN(ya, MIN(y1[ii], y2[ii]));
+    yb := MAX(yb, MAX(y1[ii], y2[ii]));
+  END;
+  IF yb <= ya THEN yb := ya+1; END;
+  IF xb <= xa THEN xb := xa+1; END;
+  pd := (yb-ya)*0.06;
+  yb := yb + pd;
+  IF ya < 0 THEN ya := ya - pd; END;
+  sx := 256/(xb-xa);
+  sy := 150/(yb-ya);
+  RECT();
+  QGTIT(tit);
+  FOR kk FROM 0 TO 4 DO
+    vv := ya + (yb-ya)*kk/4;
+    py := 176 - IP((vv-ya)*sy);
+    LINE_P(52,py,308,py,RGB(215,215,215));
+    lb := "" + ROUND(vv,2);
+    sz := TEXTSIZE(lb,1);
+    TEXTOUT_P(lb,MAX(0,49-sz[1]),py-5,1,RGB(0,0,0));
+  END;
+  nk := MIN(6, MAX(1, nn-1));
+  FOR kk FROM 0 TO nk DO
+    vv := xa + (xb-xa)*kk/nk;
+    px := 52 + IP((vv-xa)*sx);
+    LINE_P(px,26,px,176,RGB(215,215,215));
+    lb := "" + ROUND(vv,2);
+    sz := TEXTSIZE(lb,1);
+    TEXTOUT_P(lb,MIN(319-sz[1],px-IP(sz[1]/2)),179,1,RGB(0,0,0));
+  END;
+  LINE_P(52,26,52,176,RGB(0,0,0));
+  py := 176 - IP((0-ya)*sy);
+  LINE_P(52,py,308,py,RGB(0,0,0));
+  TEXTOUT_P("x",312,py-7,1,RGB(0,0,0));
+  FOR cu FROM 1 TO 2 DO
+    col := RGB(0,80,220);
+    IF cu == 2 THEN col := RGB(230,110,0); END;
+    FOR ii FROM 1 TO nn DO
+      IF cu == 1 THEN yl := y1[ii]; ELSE yl := y2[ii]; END;
+      qx := 52 + IP((xs[ii]-xa)*sx);
+      qy := 176 - IP((yl-ya)*sy);
+      IF ii > 1 THEN
+        LINE_P(px,py,qx,qy,col);
+        LINE_P(px,py+1,qx,qy+1,col);
+      END;
+      IF nn <= 40 THEN RECT_P(qx-2,qy-2,qx+2,qy+2,col,col); END;
+      px := qx;
+      py := qy;
+    END;
+  END;
+  RECT_P(6,195,16,203,RGB(0,80,220),RGB(0,80,220));
+  TEXTOUT_P(n1,20,192,2,RGB(0,0,0));
+  RECT_P(6,212,16,220,RGB(230,110,0),RGB(230,110,0));
+  TEXTOUT_P(n2,20,209,2,RGB(0,0,0));
+  TEXTOUT_P("Der: sigue   Izq: atras",190,229,1,RGB(110,110,110));
+  QGNV();
+END;

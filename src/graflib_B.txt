@@ -1,0 +1,172 @@
+// ---------- distribuciones (1=t, 2=chi2, 3=F) ----------
+QGCDF(tp, g1, g2, x)
+BEGIN
+  IF tp == 1 THEN RETURN STUDENT_CDF(g1,x); END;
+  IF tp == 4 THEN RETURN NORMALD_CDF(x); END;
+  IF tp == 2 THEN RETURN CHISQUARE_CDF(g1,x); END;
+  RETURN FISHER_CDF(g1,g2,x);
+END;
+
+QGICDF(tp, g1, g2, p)
+BEGIN
+  IF tp == 1 THEN RETURN STUDENT_ICDF(g1,p); END;
+  IF tp == 4 THEN RETURN NORMALD_ICDF(p); END;
+  IF tp == 2 THEN RETURN CHISQUARE_ICDF(g1,p); END;
+  RETURN FISHER_ICDF(g1,g2,p);
+END;
+
+// densidad = derivada numerica de la CDF integrada
+QGDEN(tp, g1, g2, x, hh)
+BEGIN
+  LOCAL xa, xb;
+  xa := x-hh;
+  xb := x+hh;
+  IF tp > 1 AND tp <> 4 AND xa < 0.000001 THEN xa := 0.000001; END;
+  IF xb <= xa THEN xb := xa+hh; END;
+  RETURN (QGCDF(tp,g1,g2,xb)-QGCDF(tp,g1,g2,xa))/(xb-xa);
+END;
+
+// columna de pantalla (10..309) de un valor x en [a,b]
+QGXP(x, a, b)
+BEGIN
+  LOCAL px;
+  px := 10+IP((x-a)/(b-a)*299);
+  RETURN MIN(309,MAX(10,px));
+END;
+
+QGCHI()
+BEGIN
+  RETURN CHAR(967)+CHAR(178);
+END;
+
+// texto "Ha: izq > der" segun lado (1 >, 2 <, 3 distinto)
+QGHA(lado, izq, der)
+BEGIN
+  LOCAL s;
+  s := "Ho: " + izq + " = " + der + "  Ha: " + izq;
+  IF lado == 1 THEN s := s + " > "; END;
+  IF lado == 2 THEN s := s + " < "; END;
+  IF lado == 3 THEN s := s + " != "; END;
+  RETURN s + der;
+END;
+
+// GRAFICO DE LA REGLA DE DECISION
+//  tp: 1=t, 2=chi2, 3=F;  g1,g2: grados de libertad;  st: estadistico calculado
+//  lado: 1 = rechaza si st >= cr (cola derecha), 2 = rechaza si st <= cl (izquierda),
+//        3 = ambas colas (st <= cl o st >= cr)
+//  nom: nombre del estadistico, tit: titulo, hat: texto de hipotesis,
+//  pv: p-valor, al: alpha, rj: 1 si se rechaza Ho
+QGGRC(tp, g1, g2, st, cl, cr, lado, nom, tit, hat, pv, al, rj, cn)
+BEGIN
+  LOCAL a, b, mm, hh, ii, xv;
+  LOCAL pd, yl, ym, sc, bas, xs;
+  LOCAL yp, col, xc, lb, sz, rg;
+  LOCAL i0, cc;
+  bas := 128;
+  IF tp == 1 OR tp == 4 THEN
+    mm := 3.4;
+    IF tp == 1 THEN mm := STUDENT_ICDF(g1,0.9995); END;
+    IF lado <> 2 THEN mm := MAX(mm,ABS(cr)*1.25); END;
+    IF lado <> 1 THEN mm := MAX(mm,ABS(cl)*1.25); END;
+    IF ABS(st) <= 2*mm THEN mm := MAX(mm,ABS(st)*1.1); END;
+    a := -mm;
+    b := mm;
+  ELSE
+    a := 0;
+    b := QGICDF(tp,g1,g2,0.99);
+    IF lado <> 2 THEN
+      b := MIN(b,2.5*cr);
+      b := MAX(b,1.3*cr);
+    END;
+    IF lado == 2 THEN b := MAX(b,1.5*cl); END;
+    IF st <= 2*b THEN b := MAX(b,st*1.1); END;
+  END;
+  hh := (b-a)/600;
+  pd := MAKELIST(0,ii,1,300);
+  yl := MAKELIST(0,ii,1,300);
+  ym := 0;
+  i0 := 6;
+  IF tp == 2 AND g1 <= 1 THEN i0 := 45; END;
+  IF tp == 3 AND g1 <= 1 THEN i0 := 45; END;
+  FOR ii FROM 1 TO 300 DO
+    xv := a+(ii-1)*(b-a)/299;
+    pd[ii] := QGDEN(tp,g1,g2,xv,hh);
+    IF ii > i0 OR tp == 1 OR tp == 4 THEN
+      IF pd[ii] > ym THEN ym := pd[ii]; END;
+    END;
+  END;
+  sc := 88/ym;
+  RECT();
+  QGTIT(tit);
+  FOR ii FROM 1 TO 300 DO
+    xv := a+(ii-1)*(b-a)/299;
+    yp := MAX(36,bas-MAX(0,pd[ii])*sc);
+    yl[ii] := yp;
+    rg := 0;
+    IF lado <> 2 AND xv >= cr THEN rg := 1; END;
+    IF lado <> 1 AND xv <= cl THEN rg := 1; END;
+    IF rg == 1 THEN
+      col := RGB(255,140,140);
+    ELSE
+      col := RGB(190,235,190);
+    END;
+    LINE_P(9+ii,bas,9+ii,yp,col);
+  END;
+  FOR ii FROM 2 TO 300 DO
+    LINE_P(8+ii,yl[ii-1],9+ii,yl[ii],RGB(0,0,0));
+  END;
+  LINE_P(10,bas,309,bas,RGB(0,0,0));
+  IF tp == 1 OR tp == 4 THEN
+    xc := QGXP(0,a,b);
+    LINE_P(xc,bas,xc,bas+3,RGB(0,0,0));
+    TEXTOUT_P("0",xc-3,bas+5,1,RGB(0,0,0));
+  END;
+  IF lado <> 2 THEN
+    xc := QGXP(cr,a,b);
+    LINE_P(xc,40,xc,bas+3,RGB(200,0,0));
+    TEXTOUT_P("" + ROUND(cr,3),xc-12,bas+5,1,RGB(200,0,0));
+  END;
+  IF lado <> 1 THEN
+    xc := QGXP(cl,a,b);
+    LINE_P(xc,40,xc,bas+3,RGB(200,0,0));
+    TEXTOUT_P("" + ROUND(cl,3),xc-12,bas+5,1,RGB(200,0,0));
+  END;
+  xs := QGXP(st,a,b);
+  LINE_P(xs,34,xs,bas+3,RGB(0,60,255));
+  LINE_P(xs+1,34,xs+1,bas+3,RGB(0,60,255));
+  lb := nom + "=" + ROUND(st,3);
+  IF st > b OR st < a THEN lb := lb + " (fuera)"; END;
+  sz := TEXTSIZE(lb,2);
+  IF xs > 160 THEN
+    TEXTOUT_P(lb,xs-sz[1]-4,22,2,RGB(0,60,255));
+  ELSE
+    TEXTOUT_P(lb,xs+5,22,2,RGB(0,60,255));
+  END;
+  TEXTOUT_P(hat,4,146,2,RGB(0,0,0));
+  TEXTOUT_P(nom + " = " + ROUND(st,4) + "   p = " + ROUND(pv,5),4,160,2,RGB(0,0,0));
+  lb := "";
+  IF lado == 1 THEN lb := "crit = " + ROUND(cr,4); END;
+  IF lado == 2 THEN lb := "crit = " + ROUND(cl,4); END;
+  IF lado == 3 THEN lb := "crit = " + ROUND(cl,4) + " ; " + ROUND(cr,4); END;
+  TEXTOUT_P("alpha = " + ROUND(al,4) + "   " + lb,4,174,2,RGB(0,0,0));
+  IF rj == 1 THEN
+    TEXTOUT_P("RECHAZA Ho (cae en region de rechazo)",4,188,2,RGB(200,0,0));
+  ELSE
+    TEXTOUT_P("NO se rechaza Ho (region de aceptacion)",4,188,2,RGB(0,130,0));
+  END;
+  cc := QGWS(cn, 54);
+  FOR ii FROM 1 TO MIN(2,SIZE(cc)) DO
+    TEXTOUT_P(cc[ii],4,192+11*ii,1,RGB(20,50,160));
+  END;
+  RECT_P(210,230,218,238,RGB(255,140,140),RGB(255,140,140));
+  TEXTOUT_P("Rechazo",221,228,1,RGB(0,0,0));
+  RECT_P(262,230,270,238,RGB(190,235,190),RGB(190,235,190));
+  TEXTOUT_P("Acept.",273,228,1,RGB(0,0,0));
+  QGNV();
+END;
+
+// version sin conclusion propia (la conclusion generica solo dice rechaza / no rechaza)
+QGGRAF(tp, g1, g2, st, cl, cr, lado, nom, tit, hat, pv, al, rj)
+BEGIN
+  QGGRC(tp, g1, g2, st, cl, cr, lado, nom, tit, hat, pv, al, rj, IFTE(rj == 1, "Conclusion: se rechaza Ho.", "Conclusion: no se rechaza Ho."));
+END;

@@ -1,0 +1,179 @@
+// GRAFICO DE ERRORES TIPO I Y II: curvas normales de Ho y Ha, alpha (rojo) y beta (naranja)
+//  m0,m1: medias bajo Ho y Ha; se: error estandar; xi,xs: limites de rechazo
+//  lado: 1 rechaza si x>=xs, 2 rechaza si x<=xi, 3 ambos; al,bt: alpha y beta; hat: texto
+QGERR(tit, m0, m1, se, xi, xs, lado, al, bt, hat)
+BEGIN
+  LOCAL a, b, ii, xv, p0, p1;
+  LOCAL bas, sc, xc, ya, yb;
+  LOCAL y0, y1, c0, c1;
+  bas := 150;
+  sc := 105;
+  a := MIN(m0,m1)-3.6*se;
+  b := MAX(m0,m1)+3.6*se;
+  y0 := MAKELIST(0,ii,1,300);
+  y1 := MAKELIST(0,ii,1,300);
+  RECT();
+  QGTIT(tit);
+  FOR ii FROM 1 TO 300 DO
+    xv := a+(ii-1)*(b-a)/299;
+    p0 := EXP(-0.5*((xv-m0)/se)^2);
+    p1 := EXP(-0.5*((xv-m1)/se)^2);
+    ya := bas-p0*sc;
+    yb := bas-p1*sc;
+    y0[ii] := ya;
+    y1[ii] := yb;
+    c0 := 0;
+    IF lado == 1 AND xv < xs THEN c0 := 1; END;
+    IF lado == 2 AND xv > xi THEN c0 := 1; END;
+    IF lado == 3 AND xv > xi AND xv < xs THEN c0 := 1; END;
+    IF c0 == 1 THEN LINE_P(9+ii,bas,9+ii,yb,RGB(255,215,150)); END;
+    c1 := 0;
+    IF lado == 1 AND xv >= xs THEN c1 := 1; END;
+    IF lado == 2 AND xv <= xi THEN c1 := 1; END;
+    IF lado == 3 AND (xv <= xi OR xv >= xs) THEN c1 := 1; END;
+    IF c1 == 1 THEN LINE_P(9+ii,bas,9+ii,ya,RGB(255,120,120)); END;
+  END;
+  FOR ii FROM 2 TO 300 DO
+    LINE_P(8+ii,y0[ii-1],9+ii,y0[ii],RGB(0,0,0));
+    LINE_P(8+ii,y1[ii-1],9+ii,y1[ii],RGB(0,60,255));
+  END;
+  LINE_P(10,bas,309,bas,RGB(0,0,0));
+  xc := QGXP(m0,a,b);
+  LINE_P(xc,bas,xc,bas+3,RGB(0,0,0));
+  TEXTOUT_P("mu0",xc-8,bas+5,1,RGB(0,0,0));
+  xc := QGXP(m1,a,b);
+  LINE_P(xc,bas,xc,bas+3,RGB(0,60,255));
+  TEXTOUT_P("mu1",xc-8,bas+5,1,RGB(0,60,255));
+  IF lado <> 2 THEN
+    xc := QGXP(xs,a,b);
+    LINE_P(xc,40,xc,bas+3,RGB(200,0,0));
+    TEXTOUT_P("" + ROUND(xs,3),xc-12,bas+15,1,RGB(200,0,0));
+  END;
+  IF lado <> 1 THEN
+    xc := QGXP(xi,a,b);
+    LINE_P(xc,40,xc,bas+3,RGB(200,0,0));
+    TEXTOUT_P("" + ROUND(xi,3),xc-12,bas+15,1,RGB(200,0,0));
+  END;
+  TEXTOUT_P(hat,4,176,2,RGB(0,0,0));
+  TEXTOUT_P("alpha = " + ROUND(al,5) + "  (rojo)",4,192,2,RGB(200,0,0));
+  TEXTOUT_P("beta = " + ROUND(bt,5) + "  (naranja)",4,208,2,RGB(220,120,0));
+  TEXTOUT_P("Potencia = 1-beta = " + ROUND(1-bt,5),4,224,2,RGB(0,110,0));
+  QGNV();
+END;
+
+// GRAFICO DE INTERVALO DE CONFIANZA: curva (1=t, 2=chi2, 3=F, 4=Z), area central verde
+//  cl,cr: criticos (usar -10^10 / 10^10 si no hay cota); t1..t3: tres lineas de texto
+QGIC(tp, g1, g2, cl, cr, tit, t1, t2, t3)
+BEGIN
+  LOCAL a, b, ii, xv, hh, ym, mm;
+  LOCAL pd, yl, sc, bas, yp, col, xc, i0;
+  bas := 150;
+  IF tp == 1 OR tp == 4 THEN
+    mm := 0;
+    IF ABS(cl) < 1000000000 THEN mm := ABS(cl); END;
+    IF ABS(cr) < 1000000000 THEN mm := MAX(mm,ABS(cr)); END;
+    mm := mm*1.3;
+    a := -mm;
+    b := mm;
+  ELSE
+    a := 0;
+    b := QGICDF(tp,g1,g2,0.995);
+    IF cr < 1000000000 THEN b := MAX(b,1.2*cr); END;
+  END;
+  hh := (b-a)/600;
+  pd := MAKELIST(0,ii,1,300);
+  yl := MAKELIST(0,ii,1,300);
+  ym := 0;
+  i0 := 6;
+  IF tp == 2 AND g1 <= 1 THEN i0 := 45; END;
+  IF tp == 3 AND g1 <= 1 THEN i0 := 45; END;
+  FOR ii FROM 1 TO 300 DO
+    xv := a+(ii-1)*(b-a)/299;
+    pd[ii] := QGDEN(tp,g1,g2,xv,hh);
+    IF ii > i0 OR tp == 1 OR tp == 4 THEN
+      IF pd[ii] > ym THEN ym := pd[ii]; END;
+    END;
+  END;
+  sc := 112/ym;
+  RECT();
+  QGTIT(tit);
+  FOR ii FROM 1 TO 300 DO
+    xv := a+(ii-1)*(b-a)/299;
+    yp := MAX(36,bas-MAX(0,pd[ii])*sc);
+    yl[ii] := yp;
+    IF xv >= cl AND xv <= cr THEN
+      col := RGB(190,235,190);
+    ELSE
+      col := RGB(255,205,160);
+    END;
+    LINE_P(9+ii,bas,9+ii,yp,col);
+  END;
+  FOR ii FROM 2 TO 300 DO
+    LINE_P(8+ii,yl[ii-1],9+ii,yl[ii],RGB(0,0,0));
+  END;
+  LINE_P(10,bas,309,bas,RGB(0,0,0));
+  IF cl > a AND cl < b THEN
+    xc := QGXP(cl,a,b);
+    LINE_P(xc,40,xc,bas+3,RGB(200,0,0));
+    TEXTOUT_P("" + ROUND(cl,3),xc-12,bas+5,1,RGB(200,0,0));
+  END;
+  IF cr > a AND cr < b THEN
+    xc := QGXP(cr,a,b);
+    LINE_P(xc,40,xc,bas+3,RGB(200,0,0));
+    TEXTOUT_P("" + ROUND(cr,3),xc-12,bas+5,1,RGB(200,0,0));
+  END;
+  TEXTOUT_P(t1,4,170,2,RGB(0,0,0));
+  TEXTOUT_P(t2,4,188,2,RGB(0,0,0));
+  TEXTOUT_P(t3,4,206,2,RGB(190,0,0));
+  RECT_P(210,230,218,238,RGB(190,235,190),RGB(190,235,190));
+  TEXTOUT_P("Confianza",221,228,1,RGB(0,0,0));
+  RECT_P(270,230,278,238,RGB(255,205,160),RGB(255,205,160));
+  TEXTOUT_P("Colas",281,228,1,RGB(0,0,0));
+  QGNV();
+END;
+
+// DIAGRAMA DE BARRAS de una distribucion discreta: vals[idx] = P(X=k0+idx-1)
+//  k <= l1 o k >= l2: barras rojas (rechazo); ko: valor observado (borde azul)
+QGBAR(tit, vals, k0, l1, l2, ko, t1, t2, t3)
+BEGIN
+  LOCAL nn, ii, ww, ym, sc, bas;
+  LOCAL kk, hh, xa, col, st;
+  nn := SIZE(vals);
+  bas := 136;
+  ww := MAX(1,IP(296/nn));
+  ym := 0;
+  FOR ii FROM 1 TO nn DO
+    IF vals[ii] > ym THEN ym := vals[ii]; END;
+  END;
+  IF ym <= 0 THEN ym := 1; END;
+  sc := 94/ym;
+  RECT();
+  QGTIT(tit);
+  FOR ii FROM 1 TO nn DO
+    kk := k0+ii-1;
+    hh := IP(vals[ii]*sc);
+    xa := 12+(ii-1)*ww;
+    col := RGB(150,190,235);
+    IF kk <= l1 OR kk >= l2 THEN col := RGB(255,120,120); END;
+    IF hh >= 1 THEN
+      IF kk == ko THEN
+        RECT_P(xa,bas-hh,xa+MAX(1,ww-1),bas,RGB(0,0,160),col);
+      ELSE
+        RECT_P(xa,bas-hh,xa+MAX(1,ww-1),bas,col,col);
+      END;
+    END;
+  END;
+  LINE_P(10,bas,309,bas,RGB(0,0,0));
+  st := MAX(1,IP(nn/8));
+  FOR ii FROM 1 TO nn DO
+    IF (ii-1) MOD st == 0 THEN
+      TEXTOUT_P("" + (k0+ii-1),12+(ii-1)*ww,bas+3,1,RGB(0,0,0));
+    END;
+  END;
+  QGT3(t1,t2,t3);
+  RECT_P(200,230,208,238,RGB(255,120,120),RGB(255,120,120));
+  TEXTOUT_P("Rechazo",211,228,1,RGB(0,0,0));
+  RECT_P(262,230,270,238,RGB(150,190,235),RGB(150,190,235));
+  TEXTOUT_P("Acept.",273,228,1,RGB(0,0,0));
+  QGNV();
+END;
