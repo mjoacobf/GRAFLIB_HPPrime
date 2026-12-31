@@ -59,8 +59,3 @@ Si no quiere programar nada y solo ver cómo se ve, instale `ejemplos/GRAFDEMO.h
 
 Copie la carpeta `GRAFLIB` completa. No depende de nada más del repositorio. Solo se necesita Python 3
 (`pplsim.py` además requiere `scipy`).
-
-## Estado de las pruebas
-
-`GRAFDEMO.hpprgm` compila en el emulador HP Prime ("No hay errores") y sus 15 pantallas se vieron allí.
-**No se ha probado en una calculadora física.**
